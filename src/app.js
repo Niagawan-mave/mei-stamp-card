@@ -1,82 +1,53 @@
-// Connects the counter page to the stamp card rules and the browser storage.
-import { addRegular, addStamp, canGiveFreeDrink, describeCard, findRegular, giveFreeDrink, replaceRegular, STAMPS_FOR_FREE_DRINK } from "./card.js";
-import { loadRegulars, saveRegulars } from "./store.js";
+// Builds the Express app: the JSON API under /api, the counter page from public/, and one error handler.
+// Dependencies come in as arguments, so tests can build an app with their own clock and repository.
 
-let regulars = loadRegulars();
-let current = null;
+import express from "express";
+import { fileURLToPath } from "node:url";
+import { AppError } from "./errors.js";
+import { createRegularsRouter } from "./routes/regulars.js";
+import { createRegularService } from "./services/regular-service.js";
 
-const byId = (id) => document.getElementById(id);
+const PUBLIC_DIR = fileURLToPath(new URL("../public", import.meta.url));
 
-// Shows a short message under the card, or clears it.
-function showMessage(text, kind = "info") {
-  const message = byId("message");
-  message.textContent = text;
-  message.className = `message ${kind}`;
-  message.hidden = !text;
+/** Sends any error in the one JSON error shape. */
+function errorHandler(error, request, response, next) {
+  if (response.headersSent) return next(error);
+  if (error instanceof AppError) {
+    return response.status(error.status).json({
+      error: { code: error.code, message: error.message, details: error.details },
+    });
+  }
+  if (error.type === "entity.parse.failed") {
+    return response.status(400).json({
+      error: { code: "invalid_json", message: "The request body isn't valid JSON.", details: [] },
+    });
+  }
+  console.error(error);
+  return response.status(500).json({
+    error: { code: "internal_error", message: "Something went wrong. Try again.", details: [] },
+  });
 }
 
-// Draws the card of the current regular, or the add form when the phone number is new.
-function render() {
-  byId("card").hidden = !current;
-  if (!current) return;
-  byId("cardName").textContent = current.name;
-  byId("cardPhone").textContent = current.phone;
-  byId("cardStatus").textContent = describeCard(current);
-  byId("stamps").innerHTML = Array.from({ length: STAMPS_FOR_FREE_DRINK }, (_, index) => `<span class="stamp ${index < current.stamps ? "on" : ""}"></span>`).join("");
-  byId("giveFreeDrink").disabled = !canGiveFreeDrink(current);
+/**
+ * @param {{ repository: import("./repositories/regular-repository.js").RegularRepository,
+ *           clock: ReturnType<typeof import("./clock.js").createClock> }} dependencies
+ */
+export function createApp({ repository, clock }) {
+  const app = express();
+  const regularService = createRegularService({ repository, clock });
+
+  app.disable("x-powered-by");
+  app.use(express.json({ limit: "10kb" }));
+
+  app.get("/api/health", (request, response) => response.json({ status: "ok" }));
+  app.use("/api/regulars", createRegularsRouter(regularService));
+  app.use("/api", (request, response) => {
+    response
+      .status(404)
+      .json({ error: { code: "route_not_found", message: "No such API route.", details: [] } });
+  });
+
+  app.use(express.static(PUBLIC_DIR));
+  app.use(errorHandler);
+  return app;
 }
-
-// Saves a changed regular and shows it.
-function update(changed) {
-  regulars = replaceRegular(regulars, changed);
-  saveRegulars(regulars);
-  current = changed;
-  render();
-}
-
-byId("findForm").addEventListener("submit", (event) => {
-  event.preventDefault();
-  showMessage("");
-  const phone = byId("phone").value;
-  current = findRegular(regulars, phone);
-  byId("addForm").hidden = Boolean(current);
-  if (!current) {
-    byId("newPhone").textContent = phone.trim();
-    showMessage("No regular with this number yet. Add them below.");
-  }
-  render();
-});
-
-byId("addForm").addEventListener("submit", (event) => {
-  event.preventDefault();
-  try {
-    const result = addRegular(regulars, byId("name").value, byId("phone").value);
-    regulars = result.regulars;
-    saveRegulars(regulars);
-    current = result.regular;
-    byId("addForm").hidden = true;
-    byId("name").value = "";
-    showMessage(`${current.name} is now a regular.`, "ok");
-    render();
-  } catch (error) {
-    showMessage(error.message, "error");
-  }
-});
-
-byId("addStamp").addEventListener("click", () => {
-  try {
-    update(addStamp(current, new Date()));
-    showMessage("Stamp added.", "ok");
-  } catch (error) {
-    showMessage(error.message, "error");
-  }
-});
-
-byId("giveFreeDrink").addEventListener("click", () => {
-  try {
-    update(giveFreeDrink(current, new Date()));
-    showMessage("Free drink given. The card starts again.", "ok");
-  } catch (error) {
-    showMessage(error.message, "error");
-  }
-});

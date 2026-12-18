@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mei's Café · Stamp card</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="js/main.js"></script>
+  </head>
+  <body>
+    <header class="top">
+      <p class="brand">Mei's Café</p>
+      <h1>Stamp card</h1>
+    </header>
+
+    <main class="counter">
+      <form id="find-form" class="panel" novalidate>
+        <label for="find-phone">Regular's phone number</label>
+        <div class="field-row">
+          <input
+            id="find-phone"
+            name="phone"
+            type="tel"
+            inputmode="tel"
+            autocomplete="off"
+            placeholder="012-345 6789"
+            required
+          />
+          <button type="submit" class="button primary">Find</button>
+        </div>
+      </form>
+
+      <form id="add-form" class="panel" novalidate hidden>
+        <h2>New regular</h2>
+        <p class="muted">Phone: <strong id="add-phone"></strong></p>
+        <label for="add-name">Name</label>
+        <div class="field-row">
+          <input id="add-name" name="name" type="text" autocomplete="off" maxlength="60" required />
+          <button type="submit" class="button primary">Add regular</button>
+        </div>
+      </form>
+
+      <section id="card" class="panel card" aria-labelledby="card-name" hidden>
+        <div class="card-head">
+          <div>
+            <h2 id="card-name"></h2>
+            <p id="card-phone" class="muted"></p>
+          </div>
+          <p id="card-status" class="status"></p>
+        </div>
+        <ol id="card-slots" class="slots" aria-label="Stamps"></ol>
+        <div class="actions">
+          <button id="add-stamp" type="button" class="button primary">Add stamp</button>
+          <button id="give-free-drink" type="button" class="button secondary">Give free drink</button>
+        </div>
+      </section>
+
+      <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
+    </main>
+  </body>
+</html>
