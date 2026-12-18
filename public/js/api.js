@@ -1,5 +1,5 @@
-// Talks to the server's JSON API. Every function returns the regular, or throws an ApiError with the server's
-// message, so the page shows one kind of error.
+// Talks to the server's JSON API. Every function returns the data, or throws an ApiError with the server's
+// message, so the pages show one kind of error.
 
 export class ApiError extends Error {
   constructor(status, code, message) {
@@ -10,7 +10,7 @@ export class ApiError extends Error {
   }
 }
 
-/** Sends one request and unwraps { regular } or { error }. */
+/** Sends one request and returns the parsed body, or throws the API's error. */
 async function request(method, path, body) {
   let response;
   try {
@@ -27,25 +27,50 @@ async function request(method, path, body) {
     const error = data.error ?? {};
     throw new ApiError(response.status, error.code ?? "unknown", error.message ?? "Something went wrong.");
   }
-  return data.regular;
+  return data;
 }
+
+const regularPath = (id, action = "") => `/api/regulars/${encodeURIComponent(id)}${action}`;
 
 /** Finds a regular by phone number. */
-export function findRegular(phone) {
-  return request("GET", `/api/regulars?phone=${encodeURIComponent(phone)}`);
-}
+export const lookupRegular = async (phone) =>
+  (await request("GET", `/api/regulars/lookup?phone=${encodeURIComponent(phone)}`)).regular;
+
+/** One page of regulars: { regulars, page, pageCount, total }. */
+export const listRegulars = (filters) => request("GET", `/api/regulars?${new URLSearchParams(filters)}`);
 
 /** Adds a new regular. */
-export function addRegular(name, phone) {
-  return request("POST", "/api/regulars", { name, phone });
-}
+export const addRegular = async (name, phone) =>
+  (await request("POST", "/api/regulars", { name, phone })).regular;
 
-/** Adds today's stamp. */
-export function addStamp(id) {
-  return request("POST", `/api/regulars/${encodeURIComponent(id)}/stamps`);
-}
+/** Changes a regular's name and/or phone. */
+export const updateRegular = async (id, changes) =>
+  (await request("PATCH", regularPath(id), changes)).regular;
+
+/** Deactivates or reactivates a regular. */
+export const setRegularActive = async (id, active) =>
+  (await request("POST", regularPath(id, active ? "/reactivate" : "/deactivate"))).regular;
+
+/** Adds a stamp for a receipt. */
+export const addStamp = async (id, receiptNo, staffId) =>
+  (await request("POST", regularPath(id, "/stamps"), { receiptNo, staffId })).regular;
+
+/** Undoes the last stamp. */
+export const undoLastStamp = async (id, reason, staffId) =>
+  (await request("POST", regularPath(id, "/stamps/undo"), { reason, staffId })).regular;
 
 /** Gives the free drink. */
-export function giveFreeDrink(id) {
-  return request("POST", `/api/regulars/${encodeURIComponent(id)}/free-drink`);
-}
+export const giveFreeDrink = async (id, staffId) =>
+  (await request("POST", regularPath(id, "/free-drink"), { staffId })).regular;
+
+/** The active staff, for the "Staff on duty" picker. */
+export const listStaff = async () => (await request("GET", "/api/staff")).staff;
+
+/** The café's settings. */
+export const getSettings = async () => (await request("GET", "/api/settings")).settings;
+
+/** Saves the café's settings. */
+export const saveSettings = async (settings) => (await request("PUT", "/api/settings", settings)).settings;
+
+/** Today's counts. */
+export const getToday = async () => (await request("GET", "/api/dashboard/today")).today;

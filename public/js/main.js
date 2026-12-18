@@ -1,79 +1,77 @@
-// Wires the counter screen: each user action calls the API, then redraws the screen.
+// Starts the app: loads the settings and the staff, then shows the page named in the address (#counter, ...).
 
-import { ApiError, addRegular, addStamp, findRegular, giveFreeDrink } from "./api.js";
-import { hideAddForm, hideCard, setBusy, showAddForm, showCard, showNotice } from "./view.js";
+import { getSettings, listStaff } from "./api.js";
+import { initCounter } from "./counter.js";
+import { initRegulars } from "./regulars.js";
+import { initSettings } from "./settings.js";
+import { initToday } from "./today.js";
+import { byId, showNotice } from "./ui.js";
 
-const byId = (id) => document.getElementById(id);
+const STAFF_STORAGE_KEY = "mei-stamp-card-staff-on-duty";
+const PAGES = ["counter", "regulars", "today", "settings"];
 
-const state = { regular: null };
+const state = { settings: { cafeName: "Mei's Café", stampsForFreeDrink: 10 } };
 
-/** Runs one action with the busy state on, and shows its error if it fails. */
-async function run(element, action) {
-  setBusy(element, true);
-  try {
-    await action();
-  } catch (error) {
-    showNotice(error instanceof ApiError ? error.message : "Something went wrong.", "error");
-  } finally {
-    setBusy(element, false);
-    if (state.regular) showCard(state.regular);
-  }
+/** Shows the café's name in the header and the tab title. */
+function applySettings(settings) {
+  state.settings = settings;
+  byId("cafe-name").textContent = settings.cafeName;
+  document.title = `${settings.cafeName} · Stamp card`;
 }
 
-/** Finds the regular for the typed phone number, or offers to add them. */
-function onFind(event) {
-  event.preventDefault();
-  const phone = byId("find-phone").value.trim();
-  showNotice("");
-  if (!phone) {
-    showNotice("Type the regular's phone number.", "error");
-    return;
+/** Fills the "Staff on duty" picker and remembers the choice on this device. */
+async function loadStaff() {
+  const picker = byId("staff-on-duty");
+  const staff = await listStaff();
+  picker.replaceChildren(
+    new Option("Pick who's on duty", ""),
+    ...staff.map((member) => new Option(member.name, member.id)),
+  );
+  let saved = "";
+  try {
+    saved = localStorage.getItem(STAFF_STORAGE_KEY) ?? "";
+  } catch {
+    saved = "";
   }
-  run(byId("find-form"), async () => {
+  if (staff.some((member) => member.id === saved)) picker.value = saved;
+  picker.addEventListener("change", () => {
     try {
-      state.regular = await findRegular(phone);
-      hideAddForm();
-      showCard(state.regular);
-    } catch (error) {
-      if (!(error instanceof ApiError) || error.code !== "regular_not_found") throw error;
-      state.regular = null;
-      hideCard();
-      showAddForm(phone);
-      showNotice("No regular with this number yet. Add them below.");
+      localStorage.setItem(STAFF_STORAGE_KEY, picker.value);
+    } catch {
+      // Without storage the picker just starts empty next time.
     }
   });
 }
 
-/** Adds the new regular from the form. */
-function onAdd(event) {
-  event.preventDefault();
-  const name = byId("add-name").value.trim();
-  const phone = byId("add-phone").textContent;
-  run(byId("add-form"), async () => {
-    state.regular = await addRegular(name, phone);
-    hideAddForm();
-    showCard(state.regular);
-    showNotice(`${state.regular.name} is now a regular.`, "ok");
-  });
+const pages = {
+  counter: initCounter({
+    getStaffId: () => byId("staff-on-duty").value,
+    getCafeName: () => state.settings.cafeName,
+  }),
+  regulars: initRegulars(),
+  today: initToday(),
+  settings: initSettings({ getSettings: () => state.settings, onSaved: applySettings }),
+};
+
+/** Shows the page in the address bar's #hash, and marks its tab. */
+function showPage() {
+  const name = PAGES.includes(location.hash.slice(1)) ? location.hash.slice(1) : "counter";
+  for (const page of PAGES) {
+    byId(`page-${page}`).hidden = page !== name;
+    const link = document.querySelector(`[data-page-link="${page}"]`);
+    if (page === name) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  showNotice("");
+  pages[name].onShow();
 }
 
-/** Adds today's stamp. */
-function onStamp() {
-  run(byId("card"), async () => {
-    state.regular = await addStamp(state.regular.id);
-    showNotice("Stamp added.", "ok");
-  });
-}
+window.addEventListener("hashchange", showPage);
 
-/** Gives the free drink. */
-function onFreeDrink() {
-  run(byId("card"), async () => {
-    state.regular = await giveFreeDrink(state.regular.id);
-    showNotice("Free drink given. The card starts again.", "ok");
-  });
+try {
+  applySettings(await getSettings());
+  await loadStaff();
+} catch {
+  showNotice("Can't reach the server. Is it running?", "error");
 }
-
-byId("find-form").addEventListener("submit", onFind);
-byId("add-form").addEventListener("submit", onAdd);
-byId("add-stamp").addEventListener("click", onStamp);
-byId("give-free-drink").addEventListener("click", onFreeDrink);
+showPage();

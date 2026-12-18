@@ -1,11 +1,16 @@
-// Builds the Express app: the JSON API under /api, the counter page from public/, and one error handler.
-// Dependencies come in as arguments, so tests can build an app with their own clock and repository.
+// Builds the Express app: the JSON API under /api, the pages from public/, and one error handler.
+// Dependencies come in as arguments, so tests can build an app with their own clock and repositories.
 
 import express from "express";
 import { fileURLToPath } from "node:url";
 import { AppError } from "./errors.js";
+import { createCafeRouter } from "./routes/cafe.js";
 import { createRegularsRouter } from "./routes/regulars.js";
+import { createCardService } from "./services/card-service.js";
+import { createDashboardService } from "./services/dashboard-service.js";
 import { createRegularService } from "./services/regular-service.js";
+import { createSettingsService } from "./services/settings-service.js";
+import { createStaffService } from "./services/staff-service.js";
 
 const PUBLIC_DIR = fileURLToPath(new URL("../public", import.meta.url));
 
@@ -28,19 +33,33 @@ function errorHandler(error, request, response, next) {
   });
 }
 
+/** Builds every service from the repositories and the clock. */
+export function createServices({ repositories, clock }) {
+  const regularService = createRegularService({ repositories, clock });
+  const staffService = createStaffService(repositories);
+  return {
+    regularService,
+    staffService,
+    cardService: createCardService({ repositories, clock, regularService, staffService }),
+    settingsService: createSettingsService(repositories),
+    dashboardService: createDashboardService({ repositories, clock }),
+  };
+}
+
 /**
- * @param {{ repository: import("./repositories/regular-repository.js").RegularRepository,
+ * @param {{ repositories: ReturnType<typeof import("./repositories/index.js").createMemoryRepositories>,
  *           clock: ReturnType<typeof import("./clock.js").createClock> }} dependencies
  */
-export function createApp({ repository, clock }) {
+export function createApp({ repositories, clock }) {
   const app = express();
-  const regularService = createRegularService({ repository, clock });
+  const services = createServices({ repositories, clock });
 
   app.disable("x-powered-by");
   app.use(express.json({ limit: "10kb" }));
 
   app.get("/api/health", (request, response) => response.json({ status: "ok" }));
-  app.use("/api/regulars", createRegularsRouter(regularService));
+  app.use("/api/regulars", createRegularsRouter(services));
+  app.use("/api", createCafeRouter(services));
   app.use("/api", (request, response) => {
     response
       .status(404)

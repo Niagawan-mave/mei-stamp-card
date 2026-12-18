@@ -1,7 +1,5 @@
-// Data access for regulars and their events. The services only use the RegularRepository interface below, so
-// the storage behind it can change without touching the rules.
-//
-// This one keeps everything in memory: it is fast and simple, and everything is gone when the server restarts.
+// Data access for regulars. Services use only the functions below, so the storage behind them can change
+// without touching any rule. This one keeps everything in memory: it is gone when the server restarts.
 
 import { randomUUID } from "node:crypto";
 
@@ -11,38 +9,21 @@ import { randomUUID } from "node:crypto";
  * @property {string} name
  * @property {string} phone
  * @property {number} stamps
+ * @property {boolean} active false once deactivated; the regular is kept
  * @property {string} createdAt ISO time
  * @property {string} updatedAt ISO time
- *
- * @typedef {object} CardEvent
- * @property {string} id
- * @property {string} regularId
- * @property {"stamp" | "free_drink"} type
- * @property {string} at ISO time
  *
  * @typedef {object} RegularRepository
  * @property {(id: string) => Promise<Regular | null>} findById
  * @property {(phone: string) => Promise<Regular | null>} findByPhone
+ * @property {() => Promise<Regular[]>} listAll
  * @property {(fields: Omit<Regular, "id">) => Promise<Regular>} insert
  * @property {(id: string, changes: Partial<Regular>) => Promise<Regular>} update
- * @property {(event: Omit<CardEvent, "id">) => Promise<CardEvent>} addEvent
- * @property {(regularId: string) => Promise<CardEvent[]>} listEvents
  */
 
-/**
- * Creates the in-memory repository.
- * @param {{ regulars?: Omit<Regular, "id">[] }} [seed] regulars to start with
- * @returns {RegularRepository}
- */
-export function createMemoryRegularRepository(seed = {}) {
+/** @returns {RegularRepository} */
+export function createMemoryRegularRepository() {
   const regulars = new Map();
-  const events = [];
-
-  for (const fields of seed.regulars ?? []) {
-    const id = randomUUID();
-    regulars.set(id, { ...fields, id });
-  }
-
   const copy = (record) => (record ? { ...record } : null);
 
   return {
@@ -51,6 +32,9 @@ export function createMemoryRegularRepository(seed = {}) {
     },
     async findByPhone(phone) {
       return copy([...regulars.values()].find((regular) => regular.phone === phone));
+    },
+    async listAll() {
+      return [...regulars.values()].map(copy);
     },
     async insert(fields) {
       const regular = { ...fields, id: randomUUID() };
@@ -63,14 +47,6 @@ export function createMemoryRegularRepository(seed = {}) {
       const updated = { ...current, ...changes, id };
       regulars.set(id, updated);
       return copy(updated);
-    },
-    async addEvent(fields) {
-      const event = { ...fields, id: randomUUID() };
-      events.push(event);
-      return { ...event };
-    },
-    async listEvents(regularId) {
-      return events.filter((event) => event.regularId === regularId).map((event) => ({ ...event }));
     },
   };
 }
