@@ -1,0 +1,14 @@
+{
+  "name": "mei-stamp-card",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Practice repository for Niagawan trainees: Mei's Café loyalty stamp card.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node serve.js",
+    "test": "node --test"
+  }
+}
