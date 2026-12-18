@@ -11,7 +11,7 @@ This app is the first version of her digital stamp card, used at the counter on 
 ## What it does today
 
 - **Find or add a regular** by phone number. A new regular starts at 0 stamps.
-- **Add a stamp** after the customer pays: one stamp per regular per day (Malaysia time).
+- **Add a stamp** after the customer pays: one stamp per order, as many orders a day as the regular likes.
 - **The free drink**: the card shows "7 of 10", and "Free drink ready" at 10. Giving the free drink starts the card again from 0.
 
 The data lives in the server's memory, so it starts again from the three sample regulars every time the server restarts.
@@ -84,17 +84,17 @@ More in [docs/architecture.md](docs/architecture.md).
 Every response is JSON. A success returns `{ "regular": { ... } }`; a failure returns one error shape with an HTTP status code:
 
 ```json
-{ "error": { "code": "already_stamped_today", "message": "Already stamped today", "details": [] } }
+{ "error": { "code": "free_drink_not_ready", "message": "Not yet: 4 of 10 stamps.", "details": [] } }
 ```
 
-| Method | Path                           | Body              | Success                         | Errors                                                             |
-| ------ | ------------------------------ | ----------------- | ------------------------------- | ------------------------------------------------------------------ |
-| GET    | `/api/health`                  |                   | 200 `{ "status": "ok" }`        |                                                                    |
-| GET    | `/api/regulars?phone=…`        |                   | 200 the regular                 | 400 `validation_failed`, 404 `regular_not_found`                   |
-| POST   | `/api/regulars`                | `{ name, phone }` | 201 the new regular             | 400 `validation_failed` / `invalid_json`, 409 `phone_taken`        |
-| GET    | `/api/regulars/:id`            |                   | 200 the regular                 | 400 `validation_failed`, 404 `regular_not_found`                   |
-| POST   | `/api/regulars/:id/stamps`     |                   | 200 the regular, one stamp more | 404 `regular_not_found`, 409 `already_stamped_today` / `card_full` |
-| POST   | `/api/regulars/:id/free-drink` |                   | 200 the regular, back at 0      | 404 `regular_not_found`, 409 `free_drink_not_ready`                |
+| Method | Path                           | Body              | Success                         | Errors                                                      |
+| ------ | ------------------------------ | ----------------- | ------------------------------- | ----------------------------------------------------------- |
+| GET    | `/api/health`                  |                   | 200 `{ "status": "ok" }`        |                                                             |
+| GET    | `/api/regulars?phone=…`        |                   | 200 the regular                 | 400 `validation_failed`, 404 `regular_not_found`            |
+| POST   | `/api/regulars`                | `{ name, phone }` | 201 the new regular             | 400 `validation_failed` / `invalid_json`, 409 `phone_taken` |
+| GET    | `/api/regulars/:id`            |                   | 200 the regular                 | 400 `validation_failed`, 404 `regular_not_found`            |
+| POST   | `/api/regulars/:id/stamps`     |                   | 200 the regular, one stamp more | 404 `regular_not_found`, 409 `card_full`                    |
+| POST   | `/api/regulars/:id/free-drink` |                   | 200 the regular, back at 0      | 404 `regular_not_found`, 409 `free_drink_not_ready`         |
 
 A regular looks like this:
 
@@ -107,7 +107,6 @@ A regular looks like this:
   "stampsForFreeDrink": 10,
   "slots": [true, true, true, true, true, true, true, false, false, false],
   "status": "7 of 10",
-  "stampedToday": false,
   "canGiveFreeDrink": false
 }
 ```

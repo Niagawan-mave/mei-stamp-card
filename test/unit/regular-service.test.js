@@ -56,7 +56,6 @@ test("adds one stamp and records it", async () => {
   const { service, repository, regular } = await serviceWithRegular(3);
   const stamped = await service.addStamp(regular.id);
   assert.equal(stamped.stamps, 4);
-  assert.equal(stamped.stampedToday, true);
   const events = await repository.listEvents(regular.id);
   assert.deepEqual(
     events.map((event) => event.type),
@@ -64,19 +63,16 @@ test("adds one stamp and records it", async () => {
   );
 });
 
-test("allows only one stamp a day", async () => {
-  const { service, clock, regular } = await serviceWithRegular(3);
+test("stamps every order, even several on the same day", async () => {
+  const { service, repository, clock, regular } = await serviceWithRegular(3);
+  await service.addStamp(regular.id);
+  clock.set(new Date("2027-01-04T02:30:00.000Z"));
   await service.addStamp(regular.id);
   clock.set(new Date("2027-01-04T09:00:00.000Z"));
-  await rejectsWith(service.addStamp(regular.id), 409, "already_stamped_today");
-});
-
-test("a new day starts at midnight in Malaysia, not UTC", async () => {
-  const { service, clock, regular } = await serviceWithRegular(3);
-  await service.addStamp(regular.id);
-  clock.set(new Date("2027-01-04T16:30:00.000Z")); // 12:30am on Tuesday in Malaysia
   const stamped = await service.addStamp(regular.id);
-  assert.equal(stamped.stamps, 5);
+  assert.equal(stamped.stamps, 6);
+  assert.equal(stamped.status, "6 of 10");
+  assert.equal((await repository.listEvents(regular.id)).length, 3);
 });
 
 test("gives the free drink at 10 stamps, starts again and records it", async () => {

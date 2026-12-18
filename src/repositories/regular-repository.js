@@ -11,7 +11,6 @@ import { randomUUID } from "node:crypto";
  * @property {string} name
  * @property {string} phone
  * @property {number} stamps
- * @property {string | null} lastStampDate "YYYY-MM-DD", Malaysia time
  * @property {string} createdAt ISO time
  * @property {string} updatedAt ISO time
  *

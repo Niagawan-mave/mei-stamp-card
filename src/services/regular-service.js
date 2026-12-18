@@ -28,7 +28,6 @@ export function createRegularService({ repository, clock }) {
       stampsForFreeDrink: STAMPS_FOR_FREE_DRINK,
       slots: listStampSlots(regular.stamps),
       status: describeCard(regular.stamps),
-      stampedToday: regular.lastStampDate === clock.malaysiaDate(),
       canGiveFreeDrink: canGiveFreeDrink(regular.stamps),
     };
   }
@@ -64,25 +63,21 @@ export function createRegularService({ repository, clock }) {
         name,
         phone: cleanNumber,
         stamps: 0,
-        lastStampDate: null,
         createdAt: now,
         updatedAt: now,
       });
       return toView(regular);
     },
 
-    /** Adds one stamp after the customer pays: one a day, Malaysia time. */
+    /** Adds one stamp for an order the customer has paid. Every order earns a stamp, as many a day as they like. */
     async addStamp(id) {
       const regular = await requireRegular(id);
-      const today = clock.malaysiaDate();
-      if (regular.lastStampDate === today) throw conflict("already_stamped_today", "Already stamped today");
       if (!hasRoomForStamp(regular.stamps)) {
         throw conflict("card_full", "This card is full. Give the free drink first.");
       }
       const now = clock.now().toISOString();
       const updated = await repository.update(id, {
         stamps: regular.stamps + 1,
-        lastStampDate: today,
         updatedAt: now,
       });
       await repository.addEvent({ regularId: id, type: EVENT_TYPES.STAMP, at: now });

@@ -1,4 +1,4 @@
-// Time for the whole app. Every rule asks the clock for "now" and for the date in Malaysia, so tests can pass a
+// Time for the whole app. Code asks the clock for "now" and for the calendar date in Malaysia, so tests can pass a
 // fixed clock instead of the real one.
 
 export const MALAYSIA_UTC_OFFSET_HOURS = 8;

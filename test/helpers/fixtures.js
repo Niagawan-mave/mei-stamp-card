@@ -32,7 +32,6 @@ export function storedRegular(stamps, overrides = {}) {
     name: "Aisyah",
     phone: "011-2000 1001",
     stamps,
-    lastStampDate: null,
     createdAt: MONDAY_10AM.toISOString(),
     updatedAt: MONDAY_10AM.toISOString(),
     ...overrides,

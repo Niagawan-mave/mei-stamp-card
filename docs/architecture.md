@@ -23,7 +23,7 @@ A request only ever moves down: a route never touches the repository, and the re
 
 1. `routes/regulars.js` takes `:id` and checks it with `parseRegularId` from `validation.js`.
 2. It calls `regularService.addStamp(id)`.
-3. The service loads the regular from the repository, asks the clock for today's date in Malaysia, and applies the rules: one stamp a day, and room left on the card (`card-rules.js`).
+3. The service loads the regular from the repository and applies the rule: room left on the card (`card-rules.js`). Every paid order earns one stamp, however many orders the regular has that day.
 4. It saves the new stamp count with `repository.update` and records an event with `repository.addEvent`.
 5. It returns the regular as the API shows it (`toView`), and the route sends it as `{ "regular": … }`.
 6. If any step throws an `AppError`, the error handler in `app.js` sends `{ "error": { code, message, details } }` with the error's status.
@@ -49,7 +49,7 @@ An event is `{ id, regularId, type, at }`, where `type` is `"stamp"` or `"free_d
 
 ## Time
 
-All dates that decide a rule are Malaysia dates (UTC+8) from `clock.malaysiaDate()`, so "one stamp a day" turns over at midnight in Kuala Lumpur, not at midnight UTC. Stored times (`createdAt`, `updatedAt`, an event's `at`) are ISO strings in UTC.
+"Now" always comes from the clock, never from `new Date()` in a rule. When something depends on the calendar day (for example "this month"), use `clock.malaysiaDate()`, so the day turns over at midnight in Kuala Lumpur, not at midnight UTC. Stored times (`createdAt`, `updatedAt`, an event's `at`) are ISO strings in UTC.
 
 ## Front end
 

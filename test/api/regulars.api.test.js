@@ -43,7 +43,7 @@ test("GET /api/health answers ok", async () => {
   assert.deepEqual(result, { status: 200, body: { status: "ok" } });
 });
 
-test("adds a regular, finds them, stamps once a day and refuses a second stamp", async () => {
+test("adds a regular, finds them and stamps two orders on the same day", async () => {
   const added = await call("POST", "/api/regulars", { name: "Siti", phone: "017-5000 4004" });
   assert.equal(added.status, 201);
   const { id } = added.body.regular;
@@ -52,13 +52,13 @@ test("adds a regular, finds them, stamps once a day and refuses a second stamp",
   assert.equal(found.status, 200);
   assert.equal(found.body.regular.id, id);
 
-  const stamped = await call("POST", `/api/regulars/${id}/stamps`);
-  assert.equal(stamped.status, 200);
-  assert.equal(stamped.body.regular.status, "1 of 10");
+  const first = await call("POST", `/api/regulars/${id}/stamps`);
+  assert.equal(first.status, 200);
+  assert.equal(first.body.regular.status, "1 of 10");
 
-  const again = await call("POST", `/api/regulars/${id}/stamps`);
-  assertError(again, 409, "already_stamped_today");
-  assert.equal(again.body.error.message, "Already stamped today");
+  const second = await call("POST", `/api/regulars/${id}/stamps`);
+  assert.equal(second.status, 200);
+  assert.equal(second.body.regular.status, "2 of 10");
 });
 
 test("GET /api/regulars/:id returns the regular", async () => {
